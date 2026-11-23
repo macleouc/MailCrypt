@@ -28,7 +28,7 @@ mailcrypt/
 └── README.md
 
 
-Requisitos e instalación
+##Requisitos e instalación
 
 En Linux (Debian / Ubuntu / Linux Mint)
 En distribuciones con gestión de paquetes externa (PEP 668), puedes instalar las dependencias desde los repositorios del sistema o dentro de un entorno virtual:
