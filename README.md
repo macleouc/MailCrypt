@@ -34,26 +34,28 @@ En Linux (Debian / Ubuntu / Linux Mint)
 En distribuciones con gestión de paquetes externa (PEP 668), puedes instalar las dependencias desde los repositorios del sistema o dentro de un entorno virtual:
 
 # Opción 1: paquetes del sistema
+```text
 sudo apt update
 sudo apt install -y python3-cryptography python3-tk
-
+```
 # Opción 2: entorno virtual aislado en el proyecto
+```text
 sudo apt install -y python3-venv python3-tk
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-
+```
 En Windows
-
+```text
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-
+```
 Uso
 1. Interfaz gráfica (GUI)
-
+```text
 python3 mailcrypt_gui.py
-
+```
 Buenas prácticas de seguridad
 Canal separado para la contraseña: envía el mensaje cifrado por correo y la contraseña por otro medio independiente (mensajería directa, llamada, etc.). Nunca los envíes juntos ni en el mismo hilo de correo.
 
