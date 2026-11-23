@@ -1,0 +1,37 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: ["main", "master"]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Descargar código del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias y PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Ejecutar pruebas unitarias
+        run: python -m unittest discover -v
+
+      - name: Compilar MailCrypt.exe
+        run: pyinstaller --onefile --windowed --name MailCrypt mailcrypt_gui.py
+
+      - name: Subir MailCrypt.exe como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: MailCrypt-windows
+          path: dist/MailCrypt.exe
+          retention-days: 14
