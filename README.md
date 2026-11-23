@@ -26,7 +26,7 @@ mailcrypt/
 ├── test_mailcrypt.py
 ├── requirements.txt
 └── README.md
-
+```
 
 ##Requisitos e instalación
 
