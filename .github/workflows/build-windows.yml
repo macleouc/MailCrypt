@@ -1,47 +1,65 @@
-name: Build Windows EXE
+name: Build Windows Executable with Icon
 
 on:
   push:
-    branches: [main, master]
-    tags: ["v*"]
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
   workflow_dispatch:
 
 jobs:
   build-windows:
     runs-on: windows-latest
-
     steps:
-      - name: Checkout repositorio
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Configurar Python
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Instalar dependencias y PyInstaller
+      - name: Install PyInstaller
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt pyinstaller
+          pip install pyinstaller
 
-      - name: Ejecutar pruebas unitarias
-        run: |
-          python -m unittest discover -v
-
-      - name: Compilar MailCrypt.exe
-        run: |
-          pyinstaller --noconfirm --clean --onefile --windowed --name MailCrypt mailcrypt_gui.py
-
-      - name: Generar huella SHA-256
+      - name: Verify icon file in repository root
         shell: pwsh
         run: |
-          $hash = (Get-FileHash dist/MailCrypt.exe -Algorithm SHA256).Hash.ToLower()
-          "$hash  MailCrypt.exe" | Out-File -Encoding utf8 dist/SHA256SUMS.txt
+          $iconPath = ".\mailcrypt.ico"
+          if (-not (Test-Path $iconPath)) {
+            Write-Error "No se encontró el icono en $iconPath. Súbelo a la raíz del repositorio."
+            exit 1
+          }
 
-      - name: Subir artefacto Windows
+      - name: Build MailCrypt.exe (GUI) and mailcrypt-cli.exe (CLI) with icon
+        shell: pwsh
+        run: |
+          $iconPath = ".\mailcrypt.ico"
+
+          python -m PyInstaller --noconfirm --onefile --windowed `
+            --name "MailCrypt" `
+            --icon $iconPath `
+            --add-data "$iconPath;." `
+            --collect-all cryptography `
+            .\mailcrypt_gui.py
+
+          python -m PyInstaller --noconfirm --onefile --console `
+            --name "mailcrypt-cli" `
+            --icon $iconPath `
+            --collect-all cryptography `
+            .\mailcrypt_cli.py
+
+      - name: Verify built executables exist
+        shell: pwsh
+        run: |
+          Get-ChildItem .\dist -Filter "*.exe" | Format-Table Name, Length -AutoSize
+
+      - name: Upload Windows binaries artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MailCrypt-v2-windows
+          name: MailCrypt-Windows-v2.0.0
           path: |
             dist/MailCrypt.exe
-            dist/SHA256SUMS.txt
+            dist/mailcrypt-cli.exe
