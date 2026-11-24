@@ -2,7 +2,8 @@ name: Build Windows EXE
 
 on:
   push:
-    branches: ["main", "master"]
+    branches: [main, master]
+    tags: ["v*"]
   workflow_dispatch:
 
 jobs:
@@ -10,7 +11,7 @@ jobs:
     runs-on: windows-latest
 
     steps:
-      - name: Descargar código del repositorio
+      - name: Checkout repositorio
         uses: actions/checkout@v4
 
       - name: Configurar Python
@@ -24,14 +25,23 @@ jobs:
           pip install -r requirements.txt pyinstaller
 
       - name: Ejecutar pruebas unitarias
-        run: python -m unittest discover -v
+        run: |
+          python -m unittest discover -v
 
       - name: Compilar MailCrypt.exe
-        run: pyinstaller --onefile --windowed --name MailCrypt mailcrypt_gui.py
+        run: |
+          pyinstaller --noconfirm --clean --onefile --windowed --name MailCrypt mailcrypt_gui.py
 
-      - name: Subir MailCrypt.exe como artefacto
+      - name: Generar huella SHA-256
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash dist/MailCrypt.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  MailCrypt.exe" | Out-File -Encoding utf8 dist/SHA256SUMS.txt
+
+      - name: Subir artefacto Windows
         uses: actions/upload-artifact@v4
         with:
-          name: MailCrypt-windows
-          path: dist/MailCrypt.exe
-          retention-days: 14
+          name: MailCrypt-v2-windows
+          path: |
+            dist/MailCrypt.exe
+            dist/SHA256SUMS.txt
