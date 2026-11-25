@@ -1,4 +1,5 @@
 # MailCrypt v2
+Este proyecto se distribuye bajo licencia GNU GPL v3.0. Consulta el archivo LICENSE para ver el texto completo.
 
 Herramienta en Python para cifrar y descifrar **mensajes de texto** y **documentos completos (PDF, DOCX, XLSX, ZIP, imágenes)** para su envío seguro por correo electrónico, compatible con **Linux** y **Windows**.
 
@@ -13,6 +14,10 @@ Herramienta en Python para cifrar y descifrar **mensajes de texto** y **document
 
 ## Uso rápido
 
+### Requerimiento instalcion.
+```bash
+pip install -r requirements.txt
+```
 ### Interfaz gráfica (GUI)
 ```bash
 python3 mailcrypt_gui.py
