@@ -14,7 +14,7 @@ Herramienta en Python para cifrar y descifrar **mensajes de texto** y **document
 
 ## Uso rápido
 
-### Requerimiento instalcion.
+### Requerimiento instalación.
 ```bash
 pip install -r requirements.txt
 ```
