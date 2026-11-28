@@ -1,0 +1,122 @@
+name: Test, Build & Release
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ "v*" ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run unit tests
+        run: python -m unittest discover -v
+
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build Windows executables and SHA-256 checksums
+        shell: pwsh
+        run: .\build-windows.ps1
+
+      - name: Upload Windows binaries artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MailCrypt-Windows
+          path: |
+            dist/MailCrypt.exe
+            dist/mailcrypt-cli.exe
+            dist/SHA256SUMS.txt
+
+  build-deb:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build Debian package (.deb)
+        run: |
+          chmod +x ./build-deb.sh
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            ./build-deb.sh "${GITHUB_REF_NAME#v}"
+          else
+            ./build-deb.sh
+          fi
+
+      - name: Inspect and smoke-test .deb installation
+        run: |
+          dpkg-deb -I dist/*.deb
+          dpkg-deb -c dist/*.deb
+          sudo apt-get update
+          sudo apt-get install -y ./dist/mailcrypt_*.deb
+          mailcrypt --help
+
+      - name: Upload Debian package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MailCrypt-Debian
+          path: |
+            dist/*.deb
+            dist/*.deb.sha256
+
+  release:
+    needs: [ test, build-windows, build-deb ]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: MailCrypt-Windows
+          path: release-assets
+
+      - name: Download Debian artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: MailCrypt-Debian
+          path: release-assets
+
+      - name: Generate unified SHA256SUMS.txt
+        run: |
+          cd release-assets
+          rm -f SHA256SUMS.txt *.deb.sha256
+          sha256sum MailCrypt.exe mailcrypt-cli.exe mailcrypt_*.deb > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release-assets/MailCrypt.exe
+            release-assets/mailcrypt-cli.exe
+            release-assets/mailcrypt_*.deb
+            release-assets/SHA256SUMS.txt
