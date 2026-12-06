@@ -25,6 +25,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Install spell-check dictionaries (for the Hunspell tests)
+        run: sudo apt-get update && sudo apt-get install -y hunspell hunspell-es hunspell-en-us
+
       - name: Run unit tests
         run: python -m unittest discover -s tests -t . -v
 
