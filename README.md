@@ -1,9 +1,24 @@
 # MailCrypt v3
 
+**Versión actual: 3.1.1**
+
 Este proyecto se distribuye bajo licencia GNU GPL v3.0. Consulta el archivo `LICENSE`.
 
 Herramienta en Python para cifrar **mensajes** y **documentos** (PDF, DOCX, XLSX, ZIP, imágenes...) y **enviarlos directamente
 a otra persona por P2P, mediante una invitación y sin ningún servidor intermedio**. Linux y Windows.
+
+## Novedades de la versión 3.1.1
+
+- **Aspecto más suave**: botones y campos redondeados, casillas modernas, barras de desplazamiento finas y la mejor tipografía disponible en tu sistema (Inter, Segoe UI, Cantarell, Noto Sans…).
+- **Elegir dónde guardar**: al aceptar un archivo recibido, la aplicación pregunta la carpeta (recuerda la última). Se puede desactivar en *Archivos › Recibir*
+  («Preguntar dónde guardar cada archivo»); con «Aceptar ofertas automáticamente» se usa la carpeta fija.
+- **Sonido de aviso** al llegar un mensaje (no suena si ya estás mirando el chat con la ventana activa; se puede silenciar en la pestaña Chat).
+  Usa lo que trae el sistema: Windows (sonido del sistema), macOS (`afplay`), Linux (`canberra-gtk-play`, `paplay`/`pw-play`…) y, si no hay nada, el pitido de Tk.
+- **Corrector ortográfico** local en el chat (español, inglés o ambos): subraya en rojo las palabras dudosas y, con clic derecho, ofrece sugerencias.
+  **Nada de lo que escribes sale del equipo.** Usa Hunspell si está instalado (`sudo apt install hunspell-es hunspell-en-us`; el `.deb` lo recomienda)
+  o, si no, el paquete `pyspellchecker` (incluido en el `.exe`). Sin ninguno, el corrector se desactiva y el chat funciona igual.
+- Corregida la versión que mostraban `--version` y la barra lateral.
+- Documentación: aviso sobre el servicio `tor` del sistema y aclaración de qué comprueba `SHA256SUMS.txt` (ver *Verificar las descargas*); el `.deb` indica ahora su mantenedor.
 
 ## Novedades de la versión 3.0
 
@@ -31,16 +46,6 @@ a otra persona por P2P, mediante una invitación y sin ningún servidor intermed
 - **Chat** cifrado de extremo a extremo con la persona conectada (indicador de mensajes sin leer).
 - **Archivos**: envío con cifrado `.mcrypt` opcional, tabla de transferencias (aceptar / rechazar / cancelar) y carpeta de recepción.
 - Barra de progreso y operaciones pesadas en segundo plano. Atajos: Ctrl+1…5 cambian de sección.
-
-**Mejoras de uso**
-- **Aspecto más suave**: botones y campos redondeados, casillas modernas, barras de desplazamiento finas y la mejor tipografía disponible en tu sistema (Inter, Segoe UI, Cantarell, Noto Sans…).
-- **Elegir dónde guardar**: al aceptar un archivo recibido, la aplicación pregunta la carpeta (recuerda la última). Se puede desactivar en *Archivos › Recibir*
-  («Preguntar dónde guardar cada archivo»); con «Aceptar ofertas automáticamente» se usa la carpeta fija.
-- **Sonido de aviso** al llegar un mensaje (no suena si ya estás mirando el chat con la ventana activa; se puede silenciar en la pestaña Chat).
-  Usa lo que trae el sistema: Windows (sonido del sistema), macOS (`afplay`), Linux (`canberra-gtk-play`, `paplay`/`pw-play`…) y, si no hay nada, el pitido de Tk.
-- **Corrector ortográfico** local en el chat (español, inglés o ambos): subraya en rojo las palabras dudosas y, con clic derecho, ofrece sugerencias.
-  **Nada de lo que escribes sale del equipo.** Usa Hunspell si está instalado (`sudo apt install hunspell-es hunspell-en-us`; el `.deb` lo recomienda)
-  o, si no, el paquete `pyspellchecker` (incluido en el `.exe`). Sin ninguno, el corrector se desactiva y el chat funciona igual.
 
 > v2 **no** puede abrir archivos creados con v3. v3 abre todo lo de v2.
 
