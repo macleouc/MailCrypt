@@ -3,6 +3,7 @@
 import json
 import os
 import stat
+import sys
 import tempfile
 import threading
 import unittest
@@ -39,6 +40,8 @@ esac
 
 class FakeTailscale(unittest.TestCase):
     def setUp(self):
+        if sys.platform.startswith("win"):
+            self.skipTest("el ejecutable falso de Tailscale es un script bash (se prueba en Linux)")
         self.dir = Path(tempfile.mkdtemp())
         self.addCleanup(lambda: __import__("shutil").rmtree(self.dir, ignore_errors=True))
         exe = self.dir / "tailscale"
