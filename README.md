@@ -32,6 +32,15 @@ a otra persona por P2P, mediante una invitación y sin ningún servidor intermed
 - **Archivos**: envío con cifrado `.mcrypt` opcional, tabla de transferencias (aceptar / rechazar / cancelar) y carpeta de recepción.
 - Barra de progreso y operaciones pesadas en segundo plano. Atajos: Ctrl+1…5 cambian de sección.
 
+**Mejoras de uso**
+- **Elegir dónde guardar**: al aceptar un archivo recibido, la aplicación pregunta la carpeta (recuerda la última). Se puede desactivar en *Archivos › Recibir*
+  («Preguntar dónde guardar cada archivo»); con «Aceptar ofertas automáticamente» se usa la carpeta fija.
+- **Sonido de aviso** al llegar un mensaje (no suena si ya estás mirando el chat con la ventana activa; se puede silenciar en la pestaña Chat).
+  Usa lo que trae el sistema: Windows (sonido del sistema), macOS (`afplay`), Linux (`canberra-gtk-play`, `paplay`/`pw-play`…) y, si no hay nada, el pitido de Tk.
+- **Corrector ortográfico** local en el chat (español, inglés o ambos): subraya en rojo las palabras dudosas y, con clic derecho, ofrece sugerencias.
+  **Nada de lo que escribes sale del equipo.** Usa Hunspell si está instalado (`sudo apt install hunspell-es hunspell-en-us`; el `.deb` lo recomienda)
+  o, si no, el paquete `pyspellchecker` (incluido en el `.exe`). Sin ninguno, el corrector se desactiva y el chat funciona igual.
+
 > v2 **no** puede abrir archivos creados con v3. v3 abre todo lo de v2.
 
 ## Instalación
@@ -156,6 +165,8 @@ mailcrypt/core.py       núcleo criptográfico (texto, archivos v3, compatibilid
 mailcrypt/p2p.py        invitación, apretón de manos, canal AEAD, sesión persistente (chat y archivos)
 mailcrypt/tor_net.py    Tor propio: servicio onion, cliente SOCKS5, limpieza de procesos
 mailcrypt/tailscale_net.py   estado/activación de Tailscale y comprobación de su IP
+mailcrypt/spell.py      corrector ortográfico local (Hunspell o pyspellchecker)
+mailcrypt/sound.py      sonido de aviso multiplataforma
 tools/fetch-tor-windows.ps1   descarga y verifica (firma GPG + SHA-256) el Tor que se incrusta en el .exe
 mailcrypt/passwords.py  frases de paso y estimador de fortaleza
 mailcrypt/cli.py  gui.py  __main__.py

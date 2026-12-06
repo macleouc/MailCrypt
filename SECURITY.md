@@ -75,6 +75,12 @@ Enviar archivos entre dos equipos **sin servidor intermedio**, con conexión **s
 * Tailscale cifra el tráfico entre equipos, pero MailCrypt no depende de ello: la invitación, X25519 y AES-256-GCM van por encima igualmente.
 * Tailscale depende de una cuenta y de su servicio de coordinación (metadatos: qué equipos tienes y cuándo se conectan). Si eso no es aceptable, usa el modo Tor.
 
+### Corrector ortográfico, sonido y carpeta de destino
+* El corrector es **local**: ni Hunspell ni pyspellchecker usan la red. Hunspell se ejecuta como proceso hijo con argumentos fijos; las palabras se envían una por línea con el prefijo `^`
+  para que ninguna pueda interpretarse como una orden del protocolo, y solo se envían letras (nunca cifras ni símbolos). El texto del chat no se guarda ni se registra.
+* El sonido ejecuta reproductores del sistema con rutas y argumentos fijos, sin shell y sin usar el contenido de los mensajes.
+* Al aceptar un archivo se elige la carpeta con el selector del sistema; el nombre del archivo sigue saneado y nunca sobrescribe otro (`nombre (1).ext`).
+
 ### Qué NO resuelve (leer con atención)
 * **Alcanzabilidad (modo Directo).** Sin servidor no hay atravesado de NAT. El equipo que espera debe ser accesible (el modo Tor evita este requisito): misma red local,
   VPN/overlay (WireGuard, Tailscale...), IPv6 directo o un puerto redirigido en el router, y el cortafuegos debe permitir el puerto.

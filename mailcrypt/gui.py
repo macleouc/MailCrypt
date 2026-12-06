@@ -39,7 +39,7 @@ from .core import (
     encrypt_file,
     encrypt_message,
 )
-from . import tailscale_net, tor_net
+from . import sound, spell, tailscale_net, tor_net
 from .p2p import (
     DEFAULT_TTL,
     Invitation,
@@ -727,13 +727,33 @@ class MailCryptApp(tk.Tk if tk else object):  # type: ignore[misc]
         t.tag_config("stamp", foreground=C["faint"], font=font(8))
         t.tag_config("msg", lmargin1=2, lmargin2=2, spacing3=4)
         t.tag_config("sys", foreground=C["muted"], font=font(9, italic=True), justify="center", spacing1=8, spacing3=4)
+        opts = ttk.Frame(self.chat_body, style="Page.TFrame")
+        opts.pack(fill="x", pady=(8, 0))
+        self.sound_var = tk.BooleanVar(value=True)
+        ttk.Checkbutton(opts, text="Sonido de aviso", variable=self.sound_var, style="Quiet.TCheckbutton").pack(side="left")
+        self._spell_langs = spell.available_languages()
+        self.spell_var = tk.BooleanVar(value=bool(self._spell_langs))
+        self.spell_cb = ttk.Checkbutton(opts, text="Corrector ortográfico", variable=self.spell_var, style="Quiet.TCheckbutton",
+                                        command=self._spell_toggle)
+        self.spell_cb.pack(side="left", padx=(16, 0))
+        self.spell_lang = tk.StringVar()
+        if self._spell_langs:
+            self.spell_lang.set(spell.LANGUAGES[self._spell_langs[0]])
+            self.spell_combo = ttk.Combobox(opts, textvariable=self.spell_lang, state="readonly", width=17,
+                                            values=[spell.LANGUAGES[k] for k in self._spell_langs])
+            self.spell_combo.pack(side="left", padx=(8, 0))
+            self.spell_combo.bind("<<ComboboxSelected>>", lambda _e: self._spell_reload())
+        else:
+            self.spell_cb.state(["disabled"])
+            ttk.Label(opts, text=spell.install_hint(), style="Hint.TLabel").pack(side="left", padx=(8, 0))
         comp = ttk.Frame(self.chat_body, style="Page.TFrame")
-        comp.pack(fill="x", pady=(10, 0))
+        comp.pack(fill="x", pady=(6, 0))
         self.chat_send_btn = ttk.Button(comp, text="Enviar", style="Primary.TButton", command=self._chat_send)
         self.chat_send_btn.pack(side="right", padx=(10, 0), anchor="s")
         box, self.chat_input = self._text_box(comp, height=3, wrap="word")
         box.pack(side="left", fill="x", expand=True)
         self.chat_input.bind("<Return>", self._chat_return)
+        self._spell_init()
         ttk.Label(self.chat_body, text="Intro envía · Mayús+Intro nueva línea", style="Hint.TLabel").pack(anchor="w", pady=(4, 0))
 
     def _empty_state(self, page, text: str) -> ttk.Frame:
@@ -785,9 +805,12 @@ class MailCryptApp(tk.Tk if tk else object):  # type: ignore[misc]
         row.pack(fill="x", pady=(2, 8))
         ttk.Entry(row, textvariable=self.p2p_dest, style="Field.TEntry").pack(side="left", fill="x", expand=True)
         ttk.Button(row, text="Elegir…", style="Ghost.TButton", command=self._files_pick_dest).pack(side="left", padx=(8, 0))
+        self.ask_folder_var = tk.BooleanVar(value=True)
+        ttk.Checkbutton(recv, text="Preguntar dónde guardar cada archivo", variable=self.ask_folder_var,
+                        style="Quiet.TCheckbutton").pack(anchor="w")
         self.auto_accept_var = tk.BooleanVar(value=False)
-        ttk.Checkbutton(recv, text="Aceptar ofertas automáticamente", variable=self.auto_accept_var, style="Quiet.TCheckbutton",
-                        command=self._files_sync_session).pack(anchor="w")
+        ttk.Checkbutton(recv, text="Aceptar ofertas automáticamente (en la carpeta de arriba)", variable=self.auto_accept_var,
+                        style="Quiet.TCheckbutton", command=self._files_sync_session).pack(anchor="w", pady=(2, 0))
         ttk.Button(recv, text="Abrir carpeta", style="Ghost.TButton",
                    command=lambda: open_folder(Path(self.p2p_dest.get()))).pack(anchor="w", pady=(10, 0))
         self.p2p_dest.trace_add("write", lambda *_: self._files_sync_session())
@@ -1148,6 +1171,7 @@ class MailCryptApp(tk.Tk if tk else object):  # type: ignore[misc]
             self._chat_add(False, e["text"], e["ts"])
             if getattr(self, "current_page", "") != "chat":
                 self._set_badge("chat", True)
+            self._chat_notify_sound()
         elif kind == "offer":
             self._tree_upsert("in", e["id"], e["name"], e["size"], "Esperando tu respuesta", "pending")
             self._chat_add_sys(f"Oferta de archivo: «{e['name']}» ({fmt_size(e['size'])}). Respóndela en Archivos.")
@@ -1220,6 +1244,142 @@ class MailCryptApp(tk.Tk if tk else object):  # type: ignore[misc]
         t.see("end")
         t.config(state="disabled")
 
+    # ---- corrector ortográfico (local: nada sale del equipo)
+    def _spell_init(self) -> None:
+        self._spell_backend: Optional[spell.SpellBackend] = None
+        self._spell_job = None
+        self._spell_seq = 0
+        self._spell_ignored: set = set()
+        t = self.chat_input
+        t.tag_config("misspelled", foreground=C["bad"], underline=True)
+        t.bind("<KeyRelease>", lambda _e: self._spell_schedule())
+        t.bind("<<Paste>>", lambda _e: self._spell_schedule(), add="+")
+        t.bind("<Button-3>", self._spell_menu)
+        t.bind("<Button-2>", self._spell_menu)
+        t.bind("<Control-Button-1>", self._spell_menu)
+        self._spell_reload()
+
+    def _spell_code(self) -> str:
+        label = self.spell_lang.get()
+        for k, v in spell.LANGUAGES.items():
+            if v == label:
+                return k
+        return self._spell_langs[0] if self._spell_langs else "es"
+
+    def _spell_reload(self) -> None:
+        old, self._spell_backend = self._spell_backend, None
+        if old is not None:
+            old.close()
+        self.chat_input.tag_remove("misspelled", "1.0", "end")
+        if not (self._spell_langs and self.spell_var.get()):
+            return
+        code = self._spell_code()
+
+        def work() -> None:  # cargar el diccionario puede tardar un instante
+            backend = spell.create_backend(code)
+            self.ui(lambda: self._spell_ready(backend, code))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _spell_ready(self, backend: Optional[spell.SpellBackend], code: str) -> None:
+        if code != self._spell_code() or not self.spell_var.get():
+            if backend is not None:
+                backend.close()
+            return
+        self._spell_backend = backend
+        if backend is None:
+            self.spell_var.set(False)
+            self.status("El corrector ortográfico no se pudo iniciar.")
+            return
+        self._spell_schedule(0)
+
+    def _spell_toggle(self) -> None:
+        self._spell_reload()
+
+    def _spell_schedule(self, delay: int = 350) -> None:
+        if self._spell_backend is None:
+            return
+        if self._spell_job is not None:
+            self.after_cancel(self._spell_job)
+        self._spell_job = self.after(delay, self._spell_run)
+
+    def _spell_run(self) -> None:
+        self._spell_job = None
+        backend = self._spell_backend
+        if backend is None:
+            return
+        text = self.chat_input.get("1.0", "end-1c")
+        self._spell_seq += 1
+        seq = self._spell_seq
+        words = spell.split_words(text)
+
+        def work() -> None:
+            bad = backend.misspelled({w for _s, _e, w in words}) - self._spell_ignored
+            self.ui(lambda: self._spell_apply(seq, text, words, bad))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _spell_apply(self, seq: int, text: str, words: list, bad: set) -> None:
+        # descarta resultados viejos: el usuario sigue escribiendo
+        if seq != self._spell_seq or self.chat_input.get("1.0", "end-1c") != text:
+            return
+        t = self.chat_input
+        t.tag_remove("misspelled", "1.0", "end")
+        for start, end, w in words:
+            if w in bad:
+                t.tag_add("misspelled", f"1.0+{start}c", f"1.0+{end}c")
+
+    def _spell_menu(self, event) -> str:
+        t = self.chat_input
+        t.focus_set()
+        idx = t.index(f"@{event.x},{event.y}")
+        word_range = None
+        if self._spell_backend is not None and "misspelled" in t.tag_names(idx):
+            r = t.tag_prevrange("misspelled", f"{idx}+1c")
+            if r and t.compare(r[0], "<=", idx) and t.compare(idx, "<", r[1]):
+                word_range = r
+        menu = tk.Menu(t, tearoff=0)
+        if word_range:
+            word = t.get(*word_range)
+            sugg = self._spell_backend.suggest(word) if self._spell_backend else []
+            for s_ in sugg:
+                menu.add_command(label=s_, font=font(10, True), command=lambda s_=s_, r=word_range: self._spell_replace(r, s_))
+            if not sugg:
+                menu.add_command(label="(sin sugerencias)", state="disabled")
+            menu.add_separator()
+            menu.add_command(label=f"Ignorar «{word}»", command=lambda: self._spell_ignore(word))
+            menu.add_separator()
+        menu.add_command(label="Cortar", command=lambda: t.event_generate("<<Cut>>"))
+        menu.add_command(label="Copiar", command=lambda: t.event_generate("<<Copy>>"))
+        menu.add_command(label="Pegar", command=lambda: t.event_generate("<<Paste>>"))
+        try:
+            menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            menu.grab_release()
+        return "break"
+
+    def _spell_replace(self, r, new: str) -> None:
+        t = self.chat_input
+        t.delete(*r)
+        t.insert(r[0], new)
+        self._spell_schedule(0)
+
+    def _spell_ignore(self, word: str) -> None:
+        self._spell_ignored.add(word)
+        self._spell_schedule(0)
+
+    def _chat_notify_sound(self) -> None:
+        """Aviso sonoro de mensaje nuevo, salvo que ya estés mirando el chat con la ventana activa."""
+        if not self.sound_var.get():
+            return
+        try:
+            looking = getattr(self, "current_page", "") == "chat" and self.focus_displayof() is not None
+        except tk.TclError:
+            looking = False
+        if looking:
+            return
+        threading.Thread(target=lambda: sound.play_notification(fallback=lambda: self.ui(self.bell)), daemon=True).start()
+
     def _chat_return(self, event) -> str:
         if event.state & 0x1:  # Mayús+Intro → nueva línea
             return ""
@@ -1240,6 +1400,7 @@ class MailCryptApp(tk.Tk if tk else object):  # type: ignore[misc]
             return
         self._chat_add(True, text)
         self.chat_input.delete("1.0", "end")
+        self._spell_schedule(0)
 
     # ================================================================== archivos
     def _dest_dir_or_none(self) -> Optional[Path]:
@@ -1368,8 +1529,17 @@ class MailCryptApp(tk.Tk if tk else object):  # type: ignore[misc]
             if action == "accept":
                 if direction != "in":
                     return
-                self.session.dest_dir = self._dest_dir_or_none()
-                self.session.accept(tid)
+                dest = self._dest_dir_or_none()
+                if self.ask_folder_var.get():
+                    name = row.get("name", "el archivo")
+                    chosen = filedialog.askdirectory(
+                        title=f"¿Dónde guardar «{name}»?", initialdir=str(dest) if dest else None, mustexist=True)
+                    if not chosen:  # canceló: la oferta sigue pendiente
+                        return
+                    dest = Path(chosen)
+                    self.p2p_dest.set(chosen)  # la próxima vez se propone la misma carpeta
+                self.session.dest_dir = dest
+                self.session.accept(tid, dest_dir=dest)
                 self._tree_upsert("in", tid, status="Recibiendo…", tag="muted")
             elif action == "reject":
                 if direction == "in":
@@ -1452,6 +1622,8 @@ class MailCryptApp(tk.Tk if tk else object):  # type: ignore[misc]
             self._conn_cancel.set()
         if self.session is not None:
             self.session.close()
+        if getattr(self, "_spell_backend", None) is not None:
+            self._spell_backend.close()
         self.destroy()
 
     # ================================================================== texto

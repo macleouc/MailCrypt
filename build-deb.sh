@@ -28,7 +28,7 @@ DIST_DIR="$ROOT_DIR/dist"
 OUT_DEB="$DIST_DIR/${PKG_NAME}_${VERSION}_${ARCH}.deb"
 
 for req in mailcrypt/__init__.py mailcrypt/core.py mailcrypt/p2p.py mailcrypt/cli.py mailcrypt/gui.py \
-           mailcrypt/passwords.py mailcrypt/tor_net.py mailcrypt/tailscale_net.py mailcrypt/__main__.py mailcrypt/data/wordlist_es.txt README.md LICENSE; do
+           mailcrypt/passwords.py mailcrypt/tor_net.py mailcrypt/tailscale_net.py mailcrypt/spell.py mailcrypt/sound.py mailcrypt/__main__.py mailcrypt/data/wordlist_es.txt README.md LICENSE; do
     if [[ ! -f "$ROOT_DIR/$req" ]]; then
         echo "Error: falta el archivo requerido '$req' en $ROOT_DIR" >&2
         [[ "$req" == "LICENSE" ]] && echo "       Copia aquí el archivo LICENSE (GPL v3) del proyecto original." >&2
@@ -46,7 +46,7 @@ mkdir -p \
     "$STAGE_DIR/usr/share/doc/mailcrypt" \
     "$DIST_DIR"
 
-for f in __init__ __main__ core p2p tor_net tailscale_net cli gui passwords; do
+for f in __init__ __main__ core p2p tor_net tailscale_net spell sound cli gui passwords; do
     install -m 0644 "$ROOT_DIR/mailcrypt/$f.py" "$STAGE_DIR/usr/share/mailcrypt/mailcrypt/$f.py"
 done
 install -m 0644 "$ROOT_DIR/mailcrypt/data/wordlist_es.txt" "$STAGE_DIR/usr/share/mailcrypt/mailcrypt/data/wordlist_es.txt"
@@ -124,7 +124,7 @@ Architecture: $ARCH
 Installed-Size: $INSTALLED_SIZE
 Maintainer: ${MAILCRYPT_MAINTAINER:-Raul Martinez Perera <macleouc@gmail.com>}
 Depends: python3 (>= 3.9), python3-tk, python3-cryptography (>= 3.4.8), tor
-Recommends: pkexec | policykit-1
+Recommends: pkexec | policykit-1, hunspell, hunspell-es, hunspell-en-us, sound-theme-freedesktop, pulseaudio-utils
 Description: Cifrado seguro de texto y documentos, con envío P2P directo
  MailCrypt v3 cifra mensajes y documentos (AES-256-GCM, scrypt) y permite
  enviar los archivos cifrados directamente entre dos equipos mediante una

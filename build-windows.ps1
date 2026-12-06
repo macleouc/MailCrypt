@@ -111,7 +111,8 @@ try {
     New-Item -ItemType Directory -Force -Path $DistDir | Out-Null
 
     $Common = @("--noconfirm", "--clean", "--onefile", "--distpath", $DistDir,
-                "--add-data", "$DataDir;mailcrypt\data", "--collect-submodules", "cryptography")
+                "--add-data", "$DataDir;mailcrypt\data", "--collect-submodules", "cryptography",
+                "--collect-data", "spellchecker")
     if ($HasIcon) { $Common += @("--icon", $IconPath) }
     if ($HasTor) { $Common += @("--add-data", "$TorDir;tor") }
     # Icono de la ventana (barra de tareas): mailcrypt\data\mailcrypt.png dentro del ejecutable
