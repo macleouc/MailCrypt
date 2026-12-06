@@ -232,6 +232,7 @@ class TestRobustness(SessionCase):
         with self.assertRaises(P2PError):
             b.session.send_chat("hola")
 
+    @slow_data()  # sin retardo, en un equipo rápido los 80 MB terminan antes de que el test corte la conexión
     def test_abrupt_disconnect_cleans_partial_file(self):
         a, b = self.pair(auto_accept=True)
         a.session.send_file(self.make_file("enorme.bin", 80_000_000))
@@ -240,7 +241,7 @@ class TestRobustness(SessionCase):
         e = b.kind("closed")
         self.assertFalse(e["clean"])
         time.sleep(0.3)
-        self.assertEqual([p.name for p in b.dest.iterdir()], [])
+        self.assertEqual([p.name for p in b.dest.iterdir()], [], "el archivo parcial debe borrarse")
 
     def test_silent_peer_detected_by_liveness(self):
         old = p2p.LIVENESS_TIMEOUT
