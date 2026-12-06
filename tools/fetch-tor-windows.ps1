@@ -52,9 +52,22 @@ try {
     }
     if ($Gpg) {
         $GpgExe = if ($Gpg.PSObject.Properties["Source"]) { $Gpg.Source } else { $Gpg.FullName }
-        $Home2 = Join-Path $Work "gnupg"; New-Item -ItemType Directory -Force -Path $Home2 | Out-Null
-        & $GpgExe --homedir $Home2 --batch --keyserver hkps://keys.openpgp.org --recv-keys $SigningKeyFingerprint 2>&1 | Out-Null
-        $out = & $GpgExe --homedir $Home2 --batch --status-fd 1 --verify "$Sums.asc" $Sums 2>&1 | Out-String
+        # El gpg de Git for Windows (MSYS) interpreta mal las rutas «C:\...»: se trabaja desde $Work con rutas RELATIVAS.
+        New-Item -ItemType Directory -Force -Path (Join-Path $Work "gnupg") | Out-Null
+        Push-Location $Work
+        $PrevEap = $ErrorActionPreference; $ErrorActionPreference = "Continue"  # gpg escribe avisos en stderr
+        try {
+            $Imported = $false
+            foreach ($ks in @("hkps://keys.openpgp.org", "hkps://keyserver.ubuntu.com")) {
+                $r = & $GpgExe --homedir gnupg --batch --keyserver $ks --recv-keys $SigningKeyFingerprint 2>&1 | Out-String
+                $have = & $GpgExe --homedir gnupg --batch --with-colons --list-keys $SigningKeyFingerprint 2>&1 | Out-String
+                if ($have -match "fpr:::::::::$SigningKeyFingerprint") { $Imported = $true; break }
+                Write-Host "No se pudo importar la clave desde $ks :`n$r" -ForegroundColor Yellow
+            }
+            if (-not $Imported) { throw "No se pudo importar la clave de firma de Tor ($SigningKeyFingerprint) desde ningún servidor de claves." }
+            $out = & $GpgExe --homedir gnupg --batch --status-fd 1 --verify "sha256sums-signed-build.txt.asc" "sha256sums-signed-build.txt" 2>&1 | Out-String
+        }
+        finally { $ErrorActionPreference = $PrevEap; Pop-Location }
         if ($out -notmatch "VALIDSIG\s+$SigningKeyFingerprint" -and $out -notmatch "VALIDSIG\s+\w+\s.*$SigningKeyFingerprint") {
             throw "La firma GPG de sha256sums-signed-build.txt NO es válida para la clave esperada.`n$out"
         }
