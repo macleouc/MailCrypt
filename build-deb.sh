@@ -1,24 +1,20 @@
 #!/usr/bin/env bash
+# Genera dist/mailcrypt_<versión>_all.deb y su huella SHA-256.
 set -euo pipefail
 umask 022
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 if ! command -v dpkg-deb >/dev/null 2>&1; then
-    echo "Error: 'dpkg-deb' no está instalado. Instálalo en Debian/Ubuntu con: sudo apt install dpkg" >&2
+    echo "Error: 'dpkg-deb' no está instalado. En Debian/Ubuntu: sudo apt install dpkg" >&2
     exit 1
 fi
 
+# Versión: argumento > mailcrypt/__init__.py
 RAW_VERSION="${1:-}"
 if [[ -z "$RAW_VERSION" ]]; then
-    if command -v git >/dev/null 2>&1 && git -C "$ROOT_DIR" rev-parse --git-dir >/dev/null 2>&1; then
-        RAW_VERSION="$(git -C "$ROOT_DIR" describe --tags --abbrev=0 2>/dev/null || echo "2.0.0")"
-    else
-        RAW_VERSION="2.0.0"
-    fi
+    RAW_VERSION="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' "$ROOT_DIR/mailcrypt/__init__.py")"
 fi
-
-# Normaliza etiquetas tipo v2.0.0 -> 2.0.0 y valida formato Debian básico
 VERSION="${RAW_VERSION#v}"
 if [[ ! "$VERSION" =~ ^[0-9][A-Za-z0-9.+~-]*$ ]]; then
     echo "Error: versión inválida para paquete Debian: '$VERSION'" >&2
@@ -31,9 +27,11 @@ STAGE_DIR="$ROOT_DIR/build/deb/${PKG_NAME}_${VERSION}_${ARCH}"
 DIST_DIR="$ROOT_DIR/dist"
 OUT_DEB="$DIST_DIR/${PKG_NAME}_${VERSION}_${ARCH}.deb"
 
-for req in crypto_mail_core.py mailcrypt_cli.py mailcrypt_gui.py mailcrypt.png LICENSE README.md; do
+for req in mailcrypt/__init__.py mailcrypt/core.py mailcrypt/p2p.py mailcrypt/cli.py mailcrypt/gui.py \
+           mailcrypt/passwords.py mailcrypt/tor_net.py mailcrypt/tailscale_net.py mailcrypt/__main__.py mailcrypt/data/wordlist_es.txt README.md LICENSE; do
     if [[ ! -f "$ROOT_DIR/$req" ]]; then
         echo "Error: falta el archivo requerido '$req' en $ROOT_DIR" >&2
+        [[ "$req" == "LICENSE" ]] && echo "       Copia aquí el archivo LICENSE (GPL v3) del proyecto original." >&2
         exit 1
     fi
 done
@@ -41,42 +39,75 @@ done
 rm -rf "$STAGE_DIR"
 mkdir -p \
     "$STAGE_DIR/DEBIAN" \
-    "$STAGE_DIR/usr/share/mailcrypt" \
+    "$STAGE_DIR/usr/share/mailcrypt/mailcrypt/data" \
     "$STAGE_DIR/usr/bin" \
     "$STAGE_DIR/usr/share/applications" \
     "$STAGE_DIR/usr/share/icons/hicolor/256x256/apps" \
     "$STAGE_DIR/usr/share/doc/mailcrypt" \
     "$DIST_DIR"
 
-install -m 0644 "$ROOT_DIR/crypto_mail_core.py" "$STAGE_DIR/usr/share/mailcrypt/crypto_mail_core.py"
-install -m 0755 "$ROOT_DIR/mailcrypt_cli.py" "$STAGE_DIR/usr/share/mailcrypt/mailcrypt_cli.py"
-install -m 0755 "$ROOT_DIR/mailcrypt_gui.py" "$STAGE_DIR/usr/share/mailcrypt/mailcrypt_gui.py"
-install -m 0644 "$ROOT_DIR/mailcrypt.png" "$STAGE_DIR/usr/share/icons/hicolor/256x256/apps/mailcrypt.png"
+for f in __init__ __main__ core p2p tor_net tailscale_net cli gui passwords; do
+    install -m 0644 "$ROOT_DIR/mailcrypt/$f.py" "$STAGE_DIR/usr/share/mailcrypt/mailcrypt/$f.py"
+done
+install -m 0644 "$ROOT_DIR/mailcrypt/data/wordlist_es.txt" "$STAGE_DIR/usr/share/mailcrypt/mailcrypt/data/wordlist_es.txt"
 install -m 0644 "$ROOT_DIR/README.md" "$STAGE_DIR/usr/share/doc/mailcrypt/README.md"
+[[ -f "$ROOT_DIR/SECURITY.md" ]] && install -m 0644 "$ROOT_DIR/SECURITY.md" "$STAGE_DIR/usr/share/doc/mailcrypt/SECURITY.md"
 install -m 0644 "$ROOT_DIR/LICENSE" "$STAGE_DIR/usr/share/doc/mailcrypt/copyright"
+# Iconos: se busca en la raíz, assets/, icons/ y mailcrypt/data/ (mailcrypt.png / mailcrypt.svg).
+find_asset() {
+    local name="$1" d
+    for d in "" assets/ icons/ mailcrypt/data/; do
+        [[ -f "$ROOT_DIR/${d}${name}" ]] && { echo "$ROOT_DIR/${d}${name}"; return 0; }
+    done
+    return 1
+}
+HAS_ICON=0
+if ICON_PNG="$(find_asset mailcrypt.png)"; then
+    install -m 0644 "$ICON_PNG" "$STAGE_DIR/usr/share/icons/hicolor/256x256/apps/mailcrypt.png"
+    # también junto al código, para el icono de la ventana de la GUI
+    install -m 0644 "$ICON_PNG" "$STAGE_DIR/usr/share/mailcrypt/mailcrypt/data/mailcrypt.png"
+    # copia de 48x48 para listas pequeñas (si hay ImageMagick o Pillow)
+    SMALL_DIR="$STAGE_DIR/usr/share/icons/hicolor/48x48/apps"
+    mkdir -p "$SMALL_DIR"
+    if command -v convert >/dev/null 2>&1; then
+        convert "$ICON_PNG" -resize 48x48 "$SMALL_DIR/mailcrypt.png" 2>/dev/null || true
+    elif python3 -c 'import PIL' 2>/dev/null; then
+        python3 -c 'import sys; from PIL import Image; Image.open(sys.argv[1]).convert("RGBA").resize((48, 48), Image.LANCZOS).save(sys.argv[2])' \
+            "$ICON_PNG" "$SMALL_DIR/mailcrypt.png" 2>/dev/null || true
+    fi
+    [[ -f "$SMALL_DIR/mailcrypt.png" ]] || rm -rf "$STAGE_DIR/usr/share/icons/hicolor/48x48"
+    HAS_ICON=1
+    echo "Icono incluido: $ICON_PNG"
+else
+    echo "AVISO: no se encontró mailcrypt.png (raíz, assets/, icons/); el menú usará un icono genérico." >&2
+fi
+if ICON_SVG="$(find_asset mailcrypt.svg)"; then
+    mkdir -p "$STAGE_DIR/usr/share/icons/hicolor/scalable/apps"
+    install -m 0644 "$ICON_SVG" "$STAGE_DIR/usr/share/icons/hicolor/scalable/apps/mailcrypt.svg"
+    HAS_ICON=1
+fi
 
 cat > "$STAGE_DIR/usr/bin/mailcrypt" << 'EOF'
 #!/bin/sh
-exec python3 /usr/share/mailcrypt/mailcrypt_cli.py "$@"
+PYTHONPATH=/usr/share/mailcrypt${PYTHONPATH:+:$PYTHONPATH} exec python3 -m mailcrypt.cli "$@"
 EOF
-chmod 0755 "$STAGE_DIR/usr/bin/mailcrypt"
-
 cat > "$STAGE_DIR/usr/bin/mailcrypt-gui" << 'EOF'
 #!/bin/sh
-exec python3 /usr/share/mailcrypt/mailcrypt_gui.py "$@"
+PYTHONPATH=/usr/share/mailcrypt${PYTHONPATH:+:$PYTHONPATH} exec python3 -m mailcrypt.gui "$@"
 EOF
-chmod 0755 "$STAGE_DIR/usr/bin/mailcrypt-gui"
+chmod 0755 "$STAGE_DIR/usr/bin/mailcrypt" "$STAGE_DIR/usr/bin/mailcrypt-gui"
 
-cat > "$STAGE_DIR/usr/share/applications/mailcrypt.desktop" << 'EOF'
+cat > "$STAGE_DIR/usr/share/applications/mailcrypt.desktop" << EOF
 [Desktop Entry]
 Version=1.0
 Type=Application
 Name=MailCrypt
 GenericName=Cifrado de correo y documentos
-Comment=Cifra y descifra mensajes de correo y documentos (.mcrypt) con AES-256-GCM
+Comment=Cifra mensajes y documentos y los envía por P2P directo, sin servidor
 Exec=mailcrypt-gui
-Icon=mailcrypt
+$([[ $HAS_ICON -eq 1 ]] && echo "Icon=mailcrypt")
 Terminal=false
+StartupWMClass=mailcrypt
 Categories=Utility;Security;
 StartupNotify=true
 EOF
@@ -92,24 +123,39 @@ Priority: optional
 Architecture: $ARCH
 Installed-Size: $INSTALLED_SIZE
 Maintainer: MailCrypt Contributors <noreply@github.com>
-Depends: python3 (>= 3.9), python3-tk, python3-cryptography
-Description: Cifrado seguro de texto y documentos para correo electrónico
- MailCrypt v2 permite cifrar y descifrar mensajes de texto (bloques ASCII
- para correo) y archivos binarios (.mcrypt) mediante AES-256-GCM y
- derivación de clave PBKDF2-HMAC-SHA256. Incluye interfaz gráfica (Tkinter)
- y herramienta de línea de comandos (mailcrypt).
+Depends: python3 (>= 3.9), python3-tk, python3-cryptography (>= 3.4.8), tor
+Recommends: pkexec | policykit-1
+Description: Cifrado seguro de texto y documentos, con envío P2P directo
+ MailCrypt v3 cifra mensajes y documentos (AES-256-GCM, scrypt) y permite
+ enviar los archivos cifrados directamente entre dos equipos mediante una
+ invitación de un solo uso, sin servidor intermedio. Con Tor (servicio onion)
+ no hace falta abrir puertos en el router. Incluye interfaz gráfica (Tkinter) y
+ herramienta de línea de comandos (mailcrypt).
 EOF
 chmod 0644 "$STAGE_DIR/DEBIAN/control"
+
+# Refresca la caché de iconos y el menú al instalar/desinstalar
+for script in postinst postrm; do
+    cat > "$STAGE_DIR/DEBIAN/$script" << 'HOOK'
+#!/bin/sh
+set -e
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+fi
+if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database -q /usr/share/applications 2>/dev/null || true
+fi
+exit 0
+HOOK
+    chmod 0755 "$STAGE_DIR/DEBIAN/$script"
+done
 chmod 0755 "$STAGE_DIR/DEBIAN"
 
 dpkg-deb --build --root-owner-group "$STAGE_DIR" "$OUT_DEB"
 
 if command -v sha256sum >/dev/null 2>&1; then
-    (
-        cd "$DIST_DIR"
-        sha256sum "$(basename "$OUT_DEB")" > "$(basename "$OUT_DEB").sha256"
-    )
+    (cd "$DIST_DIR" && sha256sum "$(basename "$OUT_DEB")" > "$(basename "$OUT_DEB").sha256")
 fi
 
 echo "Paquete generado correctamente: $OUT_DEB"
-echo "Instálalo con: sudo apt install ./$(realpath --relative-to="$ROOT_DIR" "$OUT_DEB")"
+echo "Instálalo con: sudo apt install ./dist/$(basename "$OUT_DEB")"

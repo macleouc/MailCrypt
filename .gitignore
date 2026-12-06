@@ -5,3 +5,6 @@ __pycache__/
 build/
 dist/
 *.spec
+
+# Tor descargado por tools/fetch-tor-windows.ps1 (no se versiona)
+/tor/

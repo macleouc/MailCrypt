@@ -1,81 +1,157 @@
-# MailCrypt v2
-Este proyecto se distribuye bajo licencia GNU GPL v3.0. Consulta el archivo LICENSE para ver el texto completo.
+# MailCrypt v3
 
-Herramienta en Python para cifrar y descifrar **mensajes de texto** y **documentos completos (PDF, DOCX, XLSX, ZIP, imágenes)** para su envío seguro por correo electrónico, compatible con **Linux** y **Windows**.
+Este proyecto se distribuye bajo licencia GNU GPL v3.0. Consulta el archivo `LICENSE` (cópialo del proyecto original si aún no está aquí).
 
-## Novedades de la versión 2.0
+Herramienta en Python para cifrar **mensajes** y **documentos** (PDF, DOCX, XLSX, ZIP, imágenes...) y **enviarlos directamente
+a otra persona por P2P, mediante una invitación y sin ningún servidor intermedio**. Linux y Windows.
 
-- **Cifrado de archivos binarios (`.mcrypt`):** permite cifrar cualquier documento (`PDF`, `DOC/DOCX`, `XLS/XLSX`, `ODT/ODS`, `ZIP`, etc.) mediante **AES-256-GCM**, compresión `zlib` opcional y protección del nombre y extensión originales dentro de la carga cifrada.
-- **Compatibilidad retroactiva:** descifra sin cambios tanto bloques de texto `v1` como los nuevos bloques `v2`.
-- **Generador de frases de paso e indicador de fortaleza:** ayuda a crear contraseñas robustas estilo *Diceware* con un clic.
-- **Autolimpieza del portapapeles:** vacía automáticamente el portapapeles tras 45 segundos después de copiar secretos o bloques.
-- **Plantilla de correo lista para pegar:** copia el bloque cifrado junto con instrucciones claras para el receptor.
-- **Huella SHA-256 automática en GitHub Actions:** genera `SHA256SUMS.txt` junto a `MailCrypt.exe`, `mailcrypt-cli.exe` y el paquete `.deb` en cada *Release* publicada con etiqueta `v*`.
+## Novedades de la versión 3.0
 
-## Descarga e instalación rápida
+**Seguridad**
+- KDF **scrypt** (memory-hard) en lugar de PBKDF2.
+- Formato `.mcrypt` v3 **en streaming**: archivos grandes sin cargarlos en RAM; detecta truncado, reordenación y manipulación.
+- Parámetros de cabecera **autenticados y acotados** (sin DoS por `iter`/N maliciosos); **límite de descompresión**.
+- Escritura **atómica y sin sobrescribir**; **saneado de nombres** de archivo (Windows y Linux).
+- Generador de frases con **2048 palabras** (7 palabras ≈ 77 bits; antes ≈ 33 bits) y estimador de fortaleza realista.
+- Contraseña mínima de 10 caracteres al cifrar; portapapeles solo se vacía si no has copiado otra cosa.
+- Compatibilidad de **lectura** con bloques v1/v2 y `.mcrypt` v2.
 
-Si no quieres compilar desde el código fuente, descarga los artefactos publicados en **GitHub Releases**:
+**P2P directo (nuevo)**
+- Conexión **por invitación** de un solo uso con caducidad; **sin servidor**, relay ni terceros.
+- X25519 efímero + autenticación con el secreto de la invitación + AES-256-GCM; código de verificación (SAS).
+- El receptor **acepta o rechaza** cada archivo; verificación de tamaño y SHA-256; nunca sobrescribe.
+- Cualquiera de los dos puede crear la invitación; una vez conectados, **ambos** pueden chatear y enviar o recibir archivos en la misma sesión.
+- **Modo Automático (Tor)**: la conexión funciona **sin abrir puertos ni tocar el router**, también detrás de CGNAT. Quien crea la invitación
+  publica un servicio onion de Tor (la invitación lleva una dirección `.onion`) y ninguno ve la IP del otro. Es gratuito y no usa servidores de MailCrypt.
+- La **conexión es independiente** de las transferencias: se abre una sesión persistente (con latidos de vida) y sobre ella van el chat y los archivos.
 
-- **Windows:** `MailCrypt.exe` (interfaz gráfica) y `mailcrypt-cli.exe` (línea de comandos).
-- **Debian / Ubuntu / Linux Mint:** instala el paquete `.deb` descargado:
-  ```bash
-  sudo apt install ./mailcrypt_2.0.0_all.deb
-  ```
-  Esto instala los comandos `mailcrypt` (CLI) y `mailcrypt-gui`, además de añadir **MailCrypt** al menú de aplicaciones.
-- **Verificación de integridad:** comprueba la huella con `SHA256SUMS.txt`:
-  ```bash
-  sha256sum -c SHA256SUMS.txt
-  ```
+**Interfaz (rediseñada)**
+- Diseño minimalista con **barra lateral**: *Mensajes*, *Documentos* (cifrar/descifrar) y, en P2P, **Conexión**, **Chat** y **Archivos**.
+- **Conexión**: crear o usar una invitación, código de verificación y desconexión; separada del envío de archivos.
+- **Chat** cifrado de extremo a extremo con la persona conectada (indicador de mensajes sin leer).
+- **Archivos**: envío con cifrado `.mcrypt` opcional, tabla de transferencias (aceptar / rechazar / cancelar) y carpeta de recepción.
+- Barra de progreso y operaciones pesadas en segundo plano. Atajos: Ctrl+1…5 cambian de sección.
 
-## Uso rápido desde código fuente
+> v2 **no** puede abrir archivos creados con v3. v3 abre todo lo de v2.
 
-### Requerimiento instalación.
+## Instalación
+
+Desde el código fuente (Python 3.9+, probado en 3.12 y 3.13):
 ```bash
 pip install -r requirements.txt
-```
-### Interfaz gráfica (GUI)
-```bash
-python3 mailcrypt_gui.py
+# Linux: para la GUI  ->  sudo apt install python3-tk
+python3 mailcrypt_gui.py        # interfaz gráfica
+python3 mailcrypt_cli.py --help # línea de comandos
 ```
 
-### Línea de comandos (CLI)
+## Uso de la CLI
+
 ```bash
-# Cifrar texto para cuerpo de correo
+# Texto para el cuerpo de un correo
 python3 mailcrypt_cli.py cifrar -t "Credenciales temporales" -o mensaje.enc
-
-# Descifrar bloque de correo
 python3 mailcrypt_cli.py descifrar -f mensaje.enc
 
-# Cifrar un documento PDF, DOCX o XLSX
-python3 mailcrypt_cli.py cifrar -b informe_confidencial.pdf
+# Documentos
+python3 mailcrypt_cli.py cifrar -b informe.pdf                 # crea informe.pdf.mcrypt
+python3 mailcrypt_cli.py descifrar -b informe.pdf.mcrypt -o ./restaurados/
 
-# Descifrar un archivo .mcrypt restaurando su nombre original
-python3 mailcrypt_cli.py descifrar -b informe_confidencial.pdf.mcrypt -o ./restaurados/
+# Frase de paso segura (7 palabras ≈ 77 bits)
+python3 mailcrypt_cli.py frase
+
+# Contraseña sin teclear (recomendado en scripts): primera línea del archivo, chmod 600
+python3 mailcrypt_cli.py cifrar -b informe.pdf --clave-archivo ~/.clave
 ```
+Por defecto no se sobrescribe nada; usa `--sobrescribir` si lo quieres.
 
-## Pruebas unitarias
+## Enviar archivos por P2P
+
+**Escenario típico: Ana envía a Luis.**
+
+1. Luis (receptor) crea la invitación y espera:
+   ```bash
+   python3 mailcrypt_cli.py p2p recibir -d ./recibidos
+   #  Invitación:  MC1-XXXXXX-XXXXXX-...
+   ```
+2. Luis se la pasa a Ana por un canal seguro (Signal, en persona...).
+3. Ana envía (el archivo se cifra antes en un `.mcrypt` con una contraseña que ella elige):
+   ```bash
+   python3 mailcrypt_cli.py p2p enviar informe.pdf -i MC1-XXXXXX-XXXXXX-...
+   ```
+4. Luis ve la oferta, acepta, y descifra:
+   ```bash
+   python3 mailcrypt_cli.py descifrar -b recibidos/informe.pdf.mcrypt
+   ```
+   (Ana le da la contraseña por **otro** canal.)
+
+También funciona al revés: quien **envía** puede crear la invitación (`p2p enviar archivo` sin `-i`) y el receptor conectarse
+con `p2p recibir -i MC1-...`. En la GUI: sección **Conexión** (*Crear invitación* / *Usar invitación*) y después **Chat** y **Archivos**.
+
+Opciones útiles: `--puerto`, `--direccion` (IP o nombre a anunciar, p. ej. la de tu VPN o DDNS), `--validez` (minutos),
+`--aceptar-todo` (receptor), `--sin-cifrar` (no crear `.mcrypt`; solo protegido en tránsito).
+
+### Cómo conectar sin saber de redes: modo Tor (recomendado)
 ```bash
-python3 -m unittest discover -v
+python3 mailcrypt_cli.py p2p recibir --tor -d ./recibidos     # crea la invitación (.onion), sin abrir puertos
+python3 mailcrypt_cli.py p2p enviar informe.pdf -i MC1-...    # quien la recibe se conecta; usa Tor solo si la invitación lo pide
 ```
+En la GUI es la opción **Automático (Tor)** de *Conexión › Crear invitación* (por defecto). Crear la invitación tarda de 10 s a 1 min
+la primera vez (Tor se conecta a la red) y conectar puede tardar otro poco.
+Necesita **Tor**: el `.deb` lo instala como dependencia y el `MailCrypt.exe` oficial lo lleva incluido. En otros casos instala `tor` o define
+`MAILCRYPT_TOR` con la ruta del ejecutable. Cada conexión lanza un Tor propio y temporal (sin puerto de control, solo en 127.0.0.1) que se cierra con la sesión.
 
-## Generar paquetes y ejecutables localmente
-
-### Paquete `.deb` (Debian / Ubuntu)
-Requiere `dpkg` (`dpkg-deb`) instalado:
+### Modo Tailscale (rápido, para equipos que ya usan Tailscale)
+La aplicación integra [Tailscale](https://tailscale.com) (VPN de malla, plan gratuito personal): en *Conexión › Crear invitación › Tailscale* un panel muestra
+el estado, y los botones **Activar** (abre el inicio de sesión si hace falta), **Comprobar**, **Desactivar** y **Copiar mi IP**. Al crear la invitación se
+**escucha solo en tu IP de Tailscale** (100.x.y.z) y se anuncia esa IP: el puerto no queda expuesto a la red local ni a Internet. La otra persona necesita
+Tailscale y acceso a tu red (invitación o equipo compartido); si pega una invitación con IP de Tailscale, el panel aparece también y avisa si no está activo.
 ```bash
-./build-deb.sh
-# O especificando versión explícita:
-./build-deb.sh 2.0.0
+python3 mailcrypt_cli.py tailscale estado|activar|desactivar
+python3 mailcrypt_cli.py p2p recibir --tailscale -d ./recibidos
 ```
-Generará `dist/mailcrypt_<versión>_all.deb` y su huella `.sha256`.
+En Linux **no hace falta usar la terminal**: si Tailscale necesita un permiso (poder controlarlo con tu usuario) o tener el servicio parado, MailCrypt lo pide con la ventana de contraseña del sistema (polkit) una sola vez. Solo si tu sistema no tiene esa ventana, muestra el comando `sudo tailscale set --operator=$USER`. Con `ufw`, permite el puerto solo por la interfaz de
+Tailscale (`sudo ufw allow in on tailscale0 to any port 51820 proto tcp` y usa `--puerto 51820`).
 
-### Ejecutables `.exe` en Windows (PowerShell)
-Requiere Python 3.9+ instalado en Windows:
-```powershell
-.\build-windows.ps1
+### Modo Directo y requisito de red
+Sin Tor ni servidor no hay atravesado de NAT: **quien espera la conexión debe ser alcanzable** — misma red local, VPN (WireGuard,
+Tailscale...), IPv6 directo, o un puerto redirigido en el router (`--puerto 51820`). Permite el puerto en el cortafuegos.
+Detalles del protocolo y límites en [`SECURITY.md`](SECURITY.md).
+
+## Pruebas
+```bash
+python3 -m unittest discover -s tests -t . -v
 ```
-Opciones útiles:
-- `.\build-windows.ps1 -UseVenv` — crea y usa un entorno virtual aislado `.venv-build`.
-- `.\build-windows.ps1 -SkipInstall` — reutiliza las dependencias y PyInstaller ya instalados.
+Cubren: ida y vuelta, manipulación de cada región, truncado/reordenación, bombas de descompresión, parámetros hostiles,
+compatibilidad v1/v2, nombres peligrosos, invitaciones (corruptas/caducadas/de un solo uso), token falso, tramas alteradas
+o repetidas, rechazo/tamaño máximo, la sesión persistente (chat, archivos en ambos sentidos, cancelación, cierre y caída de la conexión) y la CLI de extremo a extremo.
 
-Generará `dist\MailCrypt.exe`, `dist\mailcrypt-cli.exe` y `dist\SHA256SUMS.txt`.
+## Paquetes y ejecutables
+```bash
+./build-deb.sh              # dist/mailcrypt_3.0.0_all.deb (+ .sha256). Requiere LICENSE
+.\build-windows.ps1         # dist\MailCrypt.exe, dist\mailcrypt-cli.exe, dist\SHA256SUMS.txt
+```
+**Iconos:** `mailcrypt.png` (256×256) y `mailcrypt.ico` de la primera versión están en la raíz y en `assets/` (los scripts también buscan en `icons/` y `mailcrypt/data/`).
+El `.deb` los instala en el menú de aplicaciones (y refresca la caché de iconos); los `.exe` los llevan incrustados, y la
+ventana de la GUI usa el PNG como icono. Con solo el `.png`, el `.exe` se genera igualmente (PyInstaller lo convierte con Pillow).
+Ambos scripts avisan si no encuentran icono. `build-deb.sh` necesita además el archivo `LICENSE`.
+
+**Tor en los paquetes:** el `.deb` declara `tor` como dependencia. `build-windows.ps1` ejecuta antes `tools\fetch-tor-windows.ps1`, que descarga el
+*Tor Expert Bundle* oficial, **verifica la firma GPG y el SHA-256** (si no puede, la compilación falla) y lo deja en `tor\` para incrustarlo
+en `MailCrypt.exe`. Opciones: `-SkipTor` (compilar sin Tor) y `-AllowUnsignedTor` (solo hash, si no hay `gpg`).
+
+**GitHub Actions** (`.github/workflows/build-release.yml`): en cada push ejecuta las pruebas y compila el `.deb` (Ubuntu) y los `.exe`
+(Windows); los resultados quedan como artefactos y, al subir una etiqueta `v*`, se publican en una *Release*.
+En Windows, el primer envío P2P pedirá permiso al Firewall.
+
+## Estructura
+```
+mailcrypt/core.py       núcleo criptográfico (texto, archivos v3, compatibilidad v1/v2)
+mailcrypt/p2p.py        invitación, apretón de manos, canal AEAD, sesión persistente (chat y archivos)
+mailcrypt/tor_net.py    Tor propio: servicio onion, cliente SOCKS5, limpieza de procesos
+mailcrypt/tailscale_net.py   estado/activación de Tailscale y comprobación de su IP
+tools/fetch-tor-windows.ps1   descarga y verifica (firma GPG + SHA-256) el Tor que se incrusta en el .exe
+mailcrypt/passwords.py  frases de paso y estimador de fortaleza
+mailcrypt/cli.py  gui.py  __main__.py
+mailcrypt/data/wordlist_es.txt   2048 palabras
+tests/  SECURITY.md  build-deb.sh  build-windows.ps1
+```
+La lista de palabras procede de la lista española de BIP-39 (MIT), sin acentos.
