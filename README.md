@@ -33,6 +33,7 @@ a otra persona por P2P, mediante una invitación y sin ningún servidor intermed
 - Barra de progreso y operaciones pesadas en segundo plano. Atajos: Ctrl+1…5 cambian de sección.
 
 **Mejoras de uso**
+- **Aspecto más suave**: botones y campos redondeados, casillas modernas, barras de desplazamiento finas y la mejor tipografía disponible en tu sistema (Inter, Segoe UI, Cantarell, Noto Sans…).
 - **Elegir dónde guardar**: al aceptar un archivo recibido, la aplicación pregunta la carpeta (recuerda la última). Se puede desactivar en *Archivos › Recibir*
   («Preguntar dónde guardar cada archivo»); con «Aceptar ofertas automáticamente» se usa la carpeta fija.
 - **Sonido de aviso** al llegar un mensaje (no suena si ya estás mirando el chat con la ventana activa; se puede silenciar en la pestaña Chat).
@@ -143,7 +144,7 @@ o repetidas, rechazo/tamaño máximo, la sesión persistente (chat, archivos en 
 
 ## Paquetes y ejecutables
 ```bash
-./build-deb.sh              # dist/mailcrypt_3.0.0_all.deb (+ .sha256). Requiere LICENSE
+./build-deb.sh              # dist/mailcrypt_3.1.1_all.deb (+ .sha256). Requiere LICENSE
 .\build-windows.ps1         # dist\MailCrypt.exe, dist\mailcrypt-cli.exe, dist\SHA256SUMS.txt
 ```
 **Iconos:** `mailcrypt.png` (256×256) y `mailcrypt.ico` de la primera versión están en la raíz y en `assets/` (los scripts también buscan en `icons/` y `mailcrypt/data/`).
@@ -167,6 +168,7 @@ mailcrypt/tor_net.py    Tor propio: servicio onion, cliente SOCKS5, limpieza de 
 mailcrypt/tailscale_net.py   estado/activación de Tailscale y comprobación de su IP
 mailcrypt/spell.py      corrector ortográfico local (Hunspell o pyspellchecker)
 mailcrypt/sound.py      sonido de aviso multiplataforma
+mailcrypt/softstyle.py  aspecto suave: esquinas redondeadas, casillas y barras finas (dibujado en Python, sin imágenes)
 tools/fetch-tor-windows.ps1   descarga y verifica (firma GPG + SHA-256) el Tor que se incrusta en el .exe
 mailcrypt/passwords.py  frases de paso y estimador de fortaleza
 mailcrypt/cli.py  gui.py  __main__.py

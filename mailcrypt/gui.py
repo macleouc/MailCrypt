@@ -39,7 +39,7 @@ from .core import (
     encrypt_file,
     encrypt_message,
 )
-from . import sound, spell, tailscale_net, tor_net
+from . import softstyle, sound, spell, tailscale_net, tor_net
 from .p2p import (
     DEFAULT_TTL,
     Invitation,
@@ -60,6 +60,32 @@ elif sys.platform == "darwin":
     FONT_UI, FONT_MONO = "Helvetica Neue", "Menlo"
 else:
     FONT_UI, FONT_MONO = "DejaVu Sans", "DejaVu Sans Mono"
+
+
+_UI_PREFERENCE = ("Inter", "Segoe UI Variable Text", "Segoe UI", "SF Pro Text", "Helvetica Neue", "Cantarell", "Noto Sans",
+                  "Ubuntu", "Open Sans", "Roboto", "Liberation Sans", "DejaVu Sans")
+_MONO_PREFERENCE = ("JetBrains Mono", "Cascadia Mono", "Consolas", "Menlo", "Ubuntu Mono", "Liberation Mono", "DejaVu Sans Mono")
+
+
+def pick_fonts(root) -> None:
+    """Elige la mejor tipografía disponible en este equipo (más suave que la de Tk por defecto)."""
+    global FONT_UI, FONT_MONO
+    try:
+        from tkinter import font as tkfont
+
+        have = {f.lower(): f for f in tkfont.families(root)}
+        for name in _UI_PREFERENCE:
+            if name.lower() in have:
+                FONT_UI = have[name.lower()]
+                break
+        for name in _MONO_PREFERENCE:
+            if name.lower() in have:
+                FONT_MONO = have[name.lower()]
+                break
+        for named in ("TkDefaultFont", "TkTextFont", "TkMenuFont", "TkHeadingFont", "TkCaptionFont"):
+            tkfont.nametofont(named).configure(family=FONT_UI)
+    except tk.TclError:
+        pass
 
 
 def font(size: int = 10, bold: bool = False, italic: bool = False, mono: bool = False):
@@ -233,6 +259,7 @@ class MailCryptApp(tk.Tk if tk else object):  # type: ignore[misc]
         self._rows: Dict[Tuple[str, int], dict] = {}
         self._send_list: List[str] = []
 
+        pick_fonts(self)
         self._setup_styles()
         self._build_ui()
         self._bind_shortcuts()
@@ -359,22 +386,20 @@ class MailCryptApp(tk.Tk if tk else object):  # type: ignore[misc]
 
         st.configure("Nav.TButton", background=C["side"], foreground=C["muted"], anchor="w", padding=(16, 8),
                      borderwidth=0, relief="flat", font=font(10))
-        st.map("Nav.TButton", background=[("active", C["hover"])], foreground=[("active", C["text"])])
-        st.configure("NavOn.TButton", background=C["accent_soft"], foreground=C["accent"], anchor="w", padding=(16, 8),
+        st.map("Nav.TButton", foreground=[("active", C["text"])])
+        st.configure("NavOn.TButton", background=C["side"], foreground=C["accent"], anchor="w", padding=(16, 8),
                      borderwidth=0, relief="flat", font=font(10, True))
-        st.map("NavOn.TButton", background=[("active", C["accent_soft"])])
 
-        st.configure("Primary.TButton", background=C["accent"], foreground="#ffffff", borderwidth=0, padding=(18, 8),
+        st.configure("Primary.TButton", background=C["bg"], foreground="#ffffff", borderwidth=0, padding=(18, 8),
                      font=font(10, True), relief="flat")
-        st.map("Primary.TButton", background=[("disabled", "#b9c6f5"), ("active", C["accent_h"]), ("pressed", C["accent_h"])],
-               foreground=[("disabled", "#ffffff")])
+        st.map("Primary.TButton", foreground=[("disabled", "#ffffff")])
         st.configure("Ghost.TButton", background=C["bg"], foreground=C["text"], borderwidth=1, bordercolor=C["field_line"],
                      lightcolor=C["field_line"], darkcolor=C["field_line"], padding=(12, 6), font=font(9), relief="flat")
-        st.map("Ghost.TButton", background=[("active", C["hover"])], foreground=[("disabled", C["faint"])],
+        st.map("Ghost.TButton", foreground=[("disabled", C["faint"])],
                bordercolor=[("disabled", C["line"])])
         st.configure("Danger.TButton", background=C["bg"], foreground=C["bad"], borderwidth=1, bordercolor="#f3c1c1",
                      lightcolor="#f3c1c1", darkcolor="#f3c1c1", padding=(12, 6), font=font(9), relief="flat")
-        st.map("Danger.TButton", background=[("active", "#fef2f2")], foreground=[("disabled", C["faint"])])
+        st.map("Danger.TButton", foreground=[("disabled", C["faint"])])
 
         st.configure("Field.TEntry", fieldbackground=C["field"], foreground=C["text"], bordercolor=C["field_line"],
                      lightcolor=C["field_line"], darkcolor=C["field_line"], padding=(8, 6), relief="flat", borderwidth=1)
@@ -388,8 +413,7 @@ class MailCryptApp(tk.Tk if tk else object):  # type: ignore[misc]
 
         st.configure("Seg.Toolbutton", background=C["side"], foreground=C["muted"], padding=(16, 6), borderwidth=0,
                      relief="flat", font=font(9, True))
-        st.map("Seg.Toolbutton", background=[("selected", C["bg"]), ("active", C["hover"])],
-               foreground=[("selected", C["text"])])
+        st.map("Seg.Toolbutton", foreground=[("selected", C["text"])])
 
         st.configure("Treeview", background=C["bg"], fieldbackground=C["bg"], foreground=C["text"], rowheight=30,
                      borderwidth=0, font=font(10))
@@ -405,8 +429,27 @@ class MailCryptApp(tk.Tk if tk else object):  # type: ignore[misc]
                      arrowcolor=C["muted"], relief="flat")
         st.configure("TSeparator", background=C["line"])
 
+        # esquinas redondeadas, casillas modernas y barras finas (si Tk no puede, queda el estilo plano de arriba)
+        try:
+            self._soft_images = softstyle.install(st, self, C)
+        except tk.TclError:
+            self._soft_images = []
+        st.configure("TCombobox", padding=(8, 5), arrowcolor=C["muted"], background=C["bg"], arrowsize=14,
+                     fieldbackground=C["field"], foreground=C["text"])
+        st.map("TCombobox", fieldbackground=[("readonly", C["field"])], selectbackground=[("readonly", C["field"])],
+               selectforeground=[("readonly", C["text"])], foreground=[("readonly", C["text"])])
+        st.configure("Vertical.TScrollbar", troughcolor=C["bg"], borderwidth=0, background=C["bg"])
+        st.configure("Horizontal.TScrollbar", troughcolor=C["bg"], borderwidth=0, background=C["bg"])
+        for opt, val in (("*Menu.background", C["bg"]), ("*Menu.foreground", C["text"]), ("*Menu.activeBackground", C["accent_soft"]),
+                         ("*Menu.activeForeground", C["text"]), ("*Menu.relief", "flat"), ("*Menu.borderWidth", 1),
+                         ("*Menu.activeBorderWidth", 0), ("*Menu.selectColor", C["accent"]),
+                         ("*TCombobox*Listbox.background", C["field"]), ("*TCombobox*Listbox.foreground", C["text"]),
+                         ("*TCombobox*Listbox.selectBackground", C["accent_soft"]), ("*TCombobox*Listbox.selectForeground", C["text"]),
+                         ("*TCombobox*Listbox.relief", "flat")):
+            self.option_add(opt, val)
+
     def _text_box(self, parent, height: int = 8, wrap: str = "word", mono: bool = False, readonly: bool = False):
-        outer = tk.Frame(parent, bg=C["field"], bd=0, highlightthickness=1, highlightbackground=C["field_line"],
+        outer = tk.Frame(parent, bg=C["field"], bd=0, highlightthickness=1, highlightbackground=C["line"],
                          highlightcolor=C["accent"])
         txt = tk.Text(outer, height=height, wrap=wrap, bg=C["field"], fg=C["text"], insertbackground=C["accent"],
                       selectbackground="#c7d4fb", selectforeground=C["text"], relief="flat", bd=0, padx=10, pady=8,
@@ -780,7 +823,7 @@ class MailCryptApp(tk.Tk if tk else object):  # type: ignore[misc]
         lf = ttk.Frame(send, style="Page.TFrame")
         lf.pack(fill="x", pady=(6, 6))
         self.p2p_list = tk.Listbox(lf, height=3, bg=C["field"], fg=C["text"], relief="flat", highlightthickness=1,
-                                   highlightbackground=C["field_line"], highlightcolor=C["accent"], selectmode="extended",
+                                   highlightbackground=C["line"], highlightcolor=C["accent"], selectmode="extended",
                                    font=font(10), activestyle="none", selectbackground=C["accent_soft"], selectforeground=C["text"])
         self.p2p_list.pack(side="left", fill="x", expand=True)
         bf = ttk.Frame(lf, style="Page.TFrame")
@@ -809,7 +852,7 @@ class MailCryptApp(tk.Tk if tk else object):  # type: ignore[misc]
         ttk.Checkbutton(recv, text="Preguntar dónde guardar cada archivo", variable=self.ask_folder_var,
                         style="Quiet.TCheckbutton").pack(anchor="w")
         self.auto_accept_var = tk.BooleanVar(value=False)
-        ttk.Checkbutton(recv, text="Aceptar ofertas automáticamente (en la carpeta de arriba)", variable=self.auto_accept_var,
+        ttk.Checkbutton(recv, text="Aceptar ofertas automáticamente", variable=self.auto_accept_var,
                         style="Quiet.TCheckbutton", command=self._files_sync_session).pack(anchor="w", pady=(2, 0))
         ttk.Button(recv, text="Abrir carpeta", style="Ghost.TButton",
                    command=lambda: open_folder(Path(self.p2p_dest.get()))).pack(anchor="w", pady=(10, 0))
@@ -827,7 +870,7 @@ class MailCryptApp(tk.Tk if tk else object):  # type: ignore[misc]
         ttk.Button(top, text="Cancelar", style="Danger.TButton", command=lambda: self._tree_action("cancel")).pack(side="right", padx=6)
         ttk.Button(top, text="Rechazar", style="Ghost.TButton", command=lambda: self._tree_action("reject")).pack(side="right")
         ttk.Button(top, text="Aceptar", style="Primary.TButton", command=lambda: self._tree_action("accept")).pack(side="right", padx=6)
-        wrap = tk.Frame(tr, bg=C["field"], highlightthickness=1, highlightbackground=C["field_line"])
+        wrap = tk.Frame(tr, bg=C["field"], highlightthickness=1, highlightbackground=C["line"])
         wrap.grid(row=1, column=0, sticky="nsew")
         self.tree = ttk.Treeview(wrap, columns=("dir", "name", "size", "status"), show="headings", selectmode="browse", height=6)
         for col, text, width, anchor in (("dir", "", 120, "w"), ("name", "Archivo", 300, "w"), ("size", "Tamaño", 90, "e"), ("status", "Estado", 280, "w")):
