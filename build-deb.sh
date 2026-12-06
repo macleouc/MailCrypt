@@ -122,7 +122,7 @@ Section: utils
 Priority: optional
 Architecture: $ARCH
 Installed-Size: $INSTALLED_SIZE
-Maintainer: MailCrypt Contributors <noreply@github.com>
+Maintainer: ${MAILCRYPT_MAINTAINER:-MailCrypt Contributors <noreply@github.com>}
 Depends: python3 (>= 3.9), python3-tk, python3-cryptography (>= 3.4.8), tor
 Recommends: pkexec | policykit-1
 Description: Cifrado seguro de texto y documentos, con envío P2P directo

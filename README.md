@@ -1,6 +1,6 @@
 # MailCrypt v3
 
-Este proyecto se distribuye bajo licencia GNU GPL v3.0. Consulta el archivo `LICENSE` (cópialo del proyecto original si aún no está aquí).
+Este proyecto se distribuye bajo licencia GNU GPL v3.0. Consulta el archivo `LICENSE`.
 
 Herramienta en Python para cifrar **mensajes** y **documentos** (PDF, DOCX, XLSX, ZIP, imágenes...) y **enviarlos directamente
 a otra persona por P2P, mediante una invitación y sin ningún servidor intermedio**. Linux y Windows.
@@ -110,6 +110,14 @@ python3 mailcrypt_cli.py p2p recibir --tailscale -d ./recibidos
 ```
 En Linux **no hace falta usar la terminal**: si Tailscale necesita un permiso (poder controlarlo con tu usuario) o tener el servicio parado, MailCrypt lo pide con la ventana de contraseña del sistema (polkit) una sola vez. Solo si tu sistema no tiene esa ventana, muestra el comando `sudo tailscale set --operator=$USER`. Con `ufw`, permite el puerto solo por la interfaz de
 Tailscale (`sudo ufw allow in on tailscale0 to any port 51820 proto tcp` y usa `--puerto 51820`).
+
+### Aviso sobre el servicio `tor` del sistema (Debian, Ubuntu, Mint)
+Al instalar el paquete `tor`, la distribución activa también `tor.service`, que queda funcionando siempre en segundo plano. **MailCrypt no lo usa**: lanza su propio
+Tor temporal en cada conexión. Si no necesitas ese servicio para otra cosa, puedes apagarlo: `sudo systemctl disable --now tor`. El modo Tor de MailCrypt sigue funcionando.
+
+### Verificar las descargas
+`SHA256SUMS.txt` (en la misma release) sirve para comprobar que el archivo se descargó completo, pero **no** prueba quién lo publicó, porque va junto a los instaladores.
+Para saber que vienen del repositorio oficial, descárgalos solo desde la página de Releases de este proyecto. Los paquetes aún no están firmados con GPG.
 
 ### Modo Directo y requisito de red
 Sin Tor ni servidor no hay atravesado de NAT: **quien espera la conexión debe ser alcanzable** — misma red local, VPN (WireGuard,
